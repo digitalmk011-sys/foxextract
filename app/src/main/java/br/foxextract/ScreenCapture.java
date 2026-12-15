@@ -1,0 +1,21 @@
+package br.foxextract;
+import android.app.*;import android.content.*;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.util.DisplayMetrics;
+import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.text.TextRecognition;import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+public class ScreenCapture extends Service {
+ static final java.util.LinkedHashSet<String> pages=new java.util.LinkedHashSet<>();
+ static String status="Sem captura"; static boolean active=false;
+ MediaProjection projection; VirtualDisplay display; ImageReader reader; Handler handler=new Handler(Looper.getMainLooper()); boolean busy=false; boolean requested=false; int w,h,dpi;
+ final com.google.mlkit.vision.text.TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+ public IBinder onBind(Intent i){return null;}
+ public int onStartCommand(Intent i,int flags,int id){if(i==null){stopSelf();return START_NOT_STICKY;} String a=i.getAction(); if("stop".equals(a)){stopSelf();return START_NOT_STICKY;} if("snap".equals(a)){if(active&&!busy){busy=true;status="Capturando em 3 segundos";handler.postDelayed(()->requested=true,3000);}return START_NOT_STICKY;}
+ if(active)return START_NOT_STICKY;
+ try{NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("capture","Captura de tela FoxExtract",NotificationManager.IMPORTANCE_LOW));
+ Notification n=new Notification.Builder(this,"capture").setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("FoxExtract: captura autorizada").setContentText("Capturar: feche a notificação em até 3 segundos").setOngoing(true).addAction(new Notification.Action.Builder(null,"Capturar",action("snap",1)).build()).addAction(new Notification.Action.Builder(null,"Parar",action("stop",2)).build()).build();
+ startForeground(1,n); Intent data=i.getParcelableExtra("data");projection=getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("result",0),data);if(projection==null)throw new IllegalStateException("Sem autorização");projection.registerCallback(new MediaProjection.Callback(){public void onStop(){stopSelf();}},handler);
+ DisplayMetrics m=new DisplayMetrics();getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealMetrics(m);w=m.widthPixels;h=m.heightPixels;dpi=m.densityDpi;
+ reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);reader.setOnImageAvailableListener(r->{if(requested){requested=false;snap();}else{try(Image frame=r.acquireLatestImage()){}catch(Exception ignored){}}},handler);display=projection.createVirtualDisplay("FoxExtract",w,h,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);active=true;status="Abra a lista e use Capturar na notificação";
+ }catch(Exception e){status="Falha: "+e.getMessage();stopSelf();}return START_NOT_STICKY;}
+ PendingIntent action(String a,int n){return PendingIntent.getService(this,n,new Intent(this,ScreenCapture.class).setAction(a),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
+ void snap(){if(!active||reader==null){busy=false;return;} Bitmap bitmap=null;try(Image image=reader.acquireLatestImage()){if(image==null){status="Sem imagem; tente novamente";busy=false;return;}Image.Plane p=image.getPlanes()[0];Bitmap padded=Bitmap.createBitmap(p.getRowStride()/p.getPixelStride(),h,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(p.getBuffer());bitmap=Bitmap.createBitmap(padded,0,0,w,h);if(bitmap!=padded)padded.recycle();}catch(Exception e){status="Falha na imagem";busy=false;return;} final Bitmap b=bitmap;recognizer.process(InputImage.fromBitmap(b,0)).addOnSuccessListener(t->{if(active){String s=t.getText().trim();if(!s.isEmpty()&&pages.size()<300)pages.add(s);status=s.isEmpty()?"Nenhum texto reconhecido":"Páginas únicas: "+pages.size();}}).addOnFailureListener(e->status="Falha OCR: "+e.getMessage()).addOnCompleteListener(t->{b.recycle();busy=false;});}
+ public void onDestroy(){active=false;handler.removeCallbacksAndMessages(null);if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();recognizer.close();stopForeground(true);super.onDestroy();}
+}
