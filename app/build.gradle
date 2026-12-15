@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'br.foxextract'; compileSdk 35
- defaultConfig { applicationId 'br.foxextract'; minSdk 26; targetSdk 35; versionCode 2; versionName '1.1-experimental' } }
+ defaultConfig { applicationId 'br.foxextract'; minSdk 26; targetSdk 35; versionCode 3; versionName '1.2-experimental' } }
 dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1' }

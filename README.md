@@ -1,2 +1,4 @@
-# FoxExtract V1.1 experimental
+# FoxExtract V1.2 experimental
 Android SDK 35, JDK 17. OCR ML Kit local, sem serviço de acessibilidade. Captura explícita via MediaProjection, notificação Capturar (feche a cortina em 3 segundos), Parar encerra a sessão. Alternativa: importar imagem autorizada. Não contorne telas protegidas. Textos em memória; revisão e associação de rastreio/endereço manual, uma linha por entrega separada por |. Exportação XLSX deduplica por rastreio. Sem sequência automática. Não compilado nem testado em dispositivo nesta versão. Use apenas dados autorizados e evite capturar outras telas. Atualize os arquivos existentes e remova Capture.java e res/xml/capture.xml antigos. Mantenha o workflow existente.
+
+V1.2: Organizar entregas OCR preenche revisão editável. Reconhece códigos BR e logradouros com número após o código na mesma página; conflitos ou ausência de endereço ficam em branco para correção. Confira todas as associações; OCR pode errar a ordem. Cidade opcional informada pelo usuário; coordenadas não inventadas. Exportação exige linhas completas e únicas. Não testado no Android.
